@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project M8: Structural Equilibrium</title>
+    <script src="https://cdn.tailwindcss.com/3.4.1"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        body, html { height: 100%; margin: 0; overflow: hidden; touch-action: none; } 
+        .access-bg { background: linear-gradient(135deg, #fdf2f8 0%, #f3e8ff 100%); }
+        .hidden-content { display: none !important; }
+        .pw-box { width: 32px; height: 42px; background: rgba(255, 255, 255, 0.6); border: 1px solid #d8b4fe; color: #701a75; text-align: center; font-size: 1.1rem; text-transform: lowercase; outline: none; border-radius: 4px; transition: all 0.2s; }
+        .pw-box:focus { border-color: #f472b6; background: white; }
+        .shake { animation: shake 0.4s ease-in-out; border-color: #ef4444 !important; }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+        .scale-base { width: 100px; height: 10px; background: #701a75; border-radius: 5px; margin: 0 auto; }
+        .scale-pivot { width: 0; height: 0; border-left: 15px solid transparent; border-right: 15px solid transparent; border-bottom: 30px solid #701a75; margin: -5px auto 0; }
+        .beam { width: 340px; height: 10px; background: #701a75; transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1); position: relative; border-radius: 5px; transform-origin: center center; z-index: 10; }
+        .pan { width: 130px; min-height: 90px; background: rgba(216, 180, 254, 0.2); position: absolute; top: 20px; border-radius: 0 0 60px 60px; border: 2px solid #701a75; border-top: none; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; padding: 5px; transition: background 0.3s; }
+        .left-pan { left: -65px; }
+        .right-pan { right: -65px; }
+        .pan.drag-over { background: rgba(244, 114, 182, 0.3); border-style: dashed; }
+
+        .draggable-obj { cursor: grab; padding: 8px 12px; background: white; border: 1px solid #d8b4fe; border-radius: 8px; font-size: 10px; font-weight: bold; margin: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .draggable-obj:active { cursor: grabbing; }
+
+        #map-viz { transition: opacity 1s ease; width: 100%; max-width: 600px; position: relative; }
+        .trace-line-bg { stroke: #d8b4fe; stroke-opacity: 0.2; }
+        .trace-line-glow { stroke-dasharray: 1000; stroke-dashoffset: 1000; filter: drop-shadow(0 0 8px #f472b6); transition: stroke-dashoffset 0.1s linear; }
+
+        .tab-btn { padding: 8px 20px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.2em; border-bottom: 2px solid transparent; transition: all 0.3s; color: #a8a29e; }
+        .tab-btn.active { border-color: #f472b6; color: #db2777; font-weight: bold; }
+    </style>
+</head>
+<body class="font-mono text-stone-800">
+
+    <section id="login-screen" class="access-bg h-screen w-screen flex flex-col items-center justify-center p-4 fixed inset-0 z-50">
+        <div class="max-w-2xl w-full p-8 bg-white/40 backdrop-blur-md rounded-2xl shadow-xl border border-white/50">
+            <h1 class="text-2xl mb-2 text-pink-600 font-serif italic text-center">Yanny,</h1>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm mb-8 font-serif">
+                <div class="bg-white/30 p-4 rounded-lg border border-pink-100 text-[11px]">
+                    <p class="text-pink-700 font-bold mb-2 uppercase text-[10px] tracking-widest text-center">Phase 1</p>
+                    <ul class="text-purple-900 space-y-1">
+                        <li><strong>Box 1:</strong> 11th letter of the alphabet</li>
+                        <li><strong>Box 2:</strong> 1st person singular (1 letter)</li>
+                        <li><strong>Box 3-4:</strong> Iconic TWICE song (crying emoji)</li>
+                        <li><strong>Box 5:</strong> Millennial generation letter name</li>
+                    </ul>
+                </div>
+                <div class="bg-white/30 p-4 rounded-lg border border-pink-100 text-[11px]">
+                    <p class="text-pink-700 font-bold mb-2 uppercase text-[10px] tracking-widest text-center">Phase 2</p>
+                    <ul class="text-purple-900 space-y-1">
+                        <li><strong>Box 6:</strong> The neutral element of addition</li>
+                        <li><strong>Box 7-10:</strong> Sum: 10<sup>0</sup>+10<sup>1</sup>+10<sup>2</sup>+10<sup>3</sup></li>
+                        <li><strong>Box 11-13:</strong> P = 19443.02 / 19.62 (Nearest Integer)</li>
+                    </ul>
+                </div>
+            </div>
+            <div id="otp-container" class="flex justify-center gap-1 mb-8">
+                <script>
+                    for(let i=0; i<13; i++) {
+                        document.write(`<input type="text" maxlength="1" class="pw-box" id="pw-${i}" oninput="handleInput(this, ${i})" onkeydown="handleKeyDown(event, ${i})">`);
+                        if(i === 4) document.write('<span class="mx-1"></span>');
+                    }
+                </script>
+            </div>
+            <button onclick="checkPassword()" class="w-full bg-pink-400 text-white font-bold py-3 rounded-lg uppercase text-xs shadow-md">Authenticate</button>
+        </div>
+    </section>
+
+    <section id="game-screen" class="hidden-content access-bg h-screen w-screen flex flex-col items-center justify-center p-4 fixed inset-0 z-40">
+        <div class="max-w-2xl w-full p-8 bg-white/60 backdrop-blur-md rounded-2xl shadow-lg text-center border border-white">
+            <h2 class="text-pink-600 uppercase text-[10px] tracking-[0.3em] mb-10 font-bold">Equilibrium Calibration</h2>
+            <div class="flex flex-col items-center mb-24">
+                <div id="scale-beam" class="beam">
+                    <div id="pan-left" class="pan left-pan" ondragover="allowDrop(event)" ondragleave="dragLeave(event)" ondrop="drop(event, 'left')"></div>
+                    <div id="pan-right" class="pan right-pan" ondragover="allowDrop(event)" ondragleave="dragLeave(event)" ondrop="drop(event, 'right')"></div>
+                </div>
+                <div class="scale-pivot"></div>
+                <div class="scale-base"></div>
+                <div class="mt-4 text-[10px] font-bold uppercase text-purple-400">
+                    <span id="l-weight">0</span>kg <span class="mx-4">|</span> <span id="r-weight">0</span>kg
+                </div>
+            </div>
+            <div class="bg-white/40 p-6 rounded-xl border border-white">
+                <div id="pool" class="flex flex-wrap justify-center p-4 border-2 border-dashed border-purple-100 rounded-lg min-h-[120px]" ondragover="allowDrop(event)" ondrop="drop(event, 'pool')">
+                    <div id="obj1" class="draggable-obj" draggable="true" ondragstart="drag(event, 50)">Crybaby plushie (50kg)</div>
+                    <div id="obj2" class="draggable-obj" draggable="true" ondragstart="drag(event, 60)">Uniqlo dumpling (60kg)</div>
+                    <div id="obj3" class="draggable-obj" draggable="true" ondragstart="drag(event, 30)">Strawberry cardigan (30kg)</div>
+                    <div id="obj4" class="draggable-obj" draggable="true" ondragstart="drag(event, 40)">Kaws T-shirt (40kg)</div>
+                    <div id="obj5" class="draggable-obj" draggable="true" ondragstart="drag(event, 50)">Klean Kanteen (50kg)</div>
+                    <div id="obj6" class="draggable-obj" draggable="true" ondragstart="drag(event, 30)">Magsafe powerbank (30kg)</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div id="main-site" class="hidden-content font-serif bg-stone-50 text-stone-800 h-screen w-screen overflow-y-auto">
+        <section class="flex flex-col items-center pt-12 pb-6 px-8">
+            <div id="map-viz" class="opacity-0 mb-8 w-full max-w-lg">
+                <svg viewBox="0 0 800 400" class="w-full h-auto">
+                    <image href="https://upload.wikimedia.org/wikipedia/commons/e/ec/World_map_blank_without_borders.svg" width="800" height="400" opacity="0.15"/>
+                    <path class="trace-line-bg" d="M 370 104 Q 494 45 618 168" fill="none" stroke-width="2" />
+                    <path id="glow-path" class="trace-line-glow" d="M 370 104 Q 494 45 618 168" fill="none" stroke="#f472b6" stroke-width="4" stroke-linecap="round" />
+                    <circle cx="370" cy="104" r="4" fill="#f472b6" /> 
+                    <circle cx="618" cy="168" r="4" fill="#a78bfa" /> 
+                </svg>
+                <div class="mt-4 text-center">
+                    <p class="text-[10px] text-stone-400 uppercase tracking-[0.3em]">Origin: Madrid, Spain</p>
+                    <div class="h-[1px] w-40 bg-stone-200 my-4 mx-auto"></div>
+                    <p id="dist-counter" class="text-2xl font-light text-purple-400">0 KM</p>
+                    <p class="text-[10px] text-stone-400 uppercase tracking-[0.3em] mt-4">Destination: Baguio, Philippines</p>
+                </div>
+            </div>
+
+            <div id="tab-controls" class="hidden-content flex gap-4 md:gap-8 border-b border-stone-200 mb-12">
+                <button id="btn-letter" onclick="switchTab('letter')" class="tab-btn active">The Letter</button>
+                <button id="btn-kitty" onclick="switchTab('kitty')" class="tab-btn">About Kitty</button>
+                <button id="btn-contact" onclick="switchTab('contact')" class="tab-btn">Reply to Kit</button>
+            </div>
+
+            <div id="content-letter" class="max-w-xl w-full">
+                <div id="typewriter-text" class="text-stone-700 leading-relaxed text-lg space-y-6 mb-12"></div>
+            </div>
+
+            <div id="content-kitty" class="hidden-content max-w-xl w-full text-center">
+                <h2 class="text-xl font-light text-stone-600 mb-6 tracking-[0.3em]">KITTY</h2>
+                <div class="p-8 bg-white italic text-stone-600 text-sm leading-relaxed border border-stone-100 text-left shadow-sm">
+                    A structure still standing, though some days the load feels heavier than the math predicted. I am learning to navigate the quiet shadows I cannot quite outrun, finding that honesty is often found in the tension between what we carry and what we let go. Still here, adjusting the balance, one day at a time.
+                </div>
+            </div>
+
+            <div id="content-contact" class="hidden-content max-w-xl w-full bg-white p-8 rounded-lg shadow-sm border border-stone-100">
+                <h2 class="text-sm font-bold uppercase tracking-widest text-pink-600 mb-6">Send a Message</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-[10px] uppercase font-bold text-stone-400 mb-1">Subject</label>
+                        <input type="text" id="email-subject" value="Reply to your letter" class="w-full p-3 bg-stone-50 border border-stone-200 rounded text-sm focus:outline-none focus:border-pink-300">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] uppercase font-bold text-stone-400 mb-1">Message</label>
+                        <textarea id="email-body" rows="6" placeholder="Type your reply here..." class="w-full p-3 bg-stone-50 border border-stone-200 rounded text-sm focus:outline-none focus:border-pink-300"></textarea>
+                    </div>
+                    <button onclick="sendEmail()" class="w-full bg-pink-400 text-white font-bold py-3 rounded shadow-md uppercase text-xs tracking-widest hover:bg-pink-500 transition-colors">Send Email</button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        function handleInput(el, i) { if (el.value.length === 1 && i < 12) { document.getElementById(`pw-${i+1}`).focus(); } }
+        function handleKeyDown(e, i) { if (e.key === "Backspace" && !e.target.value && i > 0) { document.getElementById(`pw-${i-1}`).focus(); } if (e.key === "Enter") { checkPassword(); } }
+        function checkPassword() {
+            let combined = ""; for(let i=0; i<13; i++) { combined += document.getElementById(`pw-${i}`).value; }
+            if(combined.toLowerCase() === 'kitty01111991') {
+                document.getElementById('login-screen').classList.add('hidden-content'); 
+                document.getElementById('game-screen').classList.remove('hidden-content'); 
+            } else { 
+                const container = document.getElementById('otp-container'); 
+                container.classList.add('shake'); setTimeout(() => container.classList.remove('shake'), 400); 
+            }
+        }
+
+        let weights = { left: 0, right: 0 };
+        function drag(ev, weight) { ev.dataTransfer.setData("text", ev.target.id); ev.dataTransfer.setData("weight", weight); }
+        function allowDrop(ev) { ev.preventDefault(); ev.target.classList.add('drag-over'); }
+        function dragLeave(ev) { ev.target.classList.remove('drag-over'); }
+        function drop(ev, side) {
+            ev.preventDefault();
+            const id = ev.dataTransfer.getData("text");
+            const weight = parseInt(ev.dataTransfer.getData("weight"));
+            const el = document.getElementById(id);
+            const source = el.parentElement.id;
+            if (source === 'pan-left') weights.left -= weight;
+            if (source === 'pan-right') weights.right -= weight;
+            if (side === 'left') { weights.left += weight; document.getElementById('pan-left').appendChild(el); }
+            else if (side === 'right') { weights.right += weight; document.getElementById('pan-right').appendChild(el); }
+            else { document.getElementById('pool').appendChild(el); }
+            updateScale();
+            ev.target.classList.remove('drag-over');
+        }
+
+        function updateScale() {
+            document.getElementById('l-weight').innerText = weights.left;
+            document.getElementById('r-weight').innerText = weights.right;
+            document.getElementById('scale-beam').style.transform = `rotate(${Math.max(-20, Math.min(20, (weights.right - weights.left) / 5))}deg)`;
+            if (weights.left === 130 && weights.right === 130) {
+                confetti({ particleCount: 200, spread: 80 });
+                setTimeout(() => {
+                    document.getElementById('game-screen').classList.add('hidden-content');
+                    document.getElementById('main-site').classList.remove('hidden-content');
+                    setTimeout(() => { document.getElementById('map-viz').style.opacity = '1'; startFinalreveal(); }, 500);
+                }, 1500);
+            }
+        }
+
+        function startFinalreveal() {
+            let d = 0; const path = document.getElementById('glow-path');
+            let interval = setInterval(() => {
+                d += 180;
+                path.style.strokeDashoffset = 1000 - (Math.min(1, d / 11840) * 1000);
+                document.getElementById('dist-counter').innerText = d + " KM";
+                if(d >= 11840) { clearInterval(interval); document.getElementById('dist-counter').innerText = "11,840 KM APART"; typeWriter(); }
+            }, 20);
+        }
+
+        const message = ["They say thirty is a milestone, a crossing into a new kind of light. I hope this year finds you happy, and that life finally begins to feel as kind as it should be.", "I don’t have a grand speech to give, only a few truths that haven't changed. You know me, I still love the laughter and the way the world feels when we’re just talking.", "I wish for a future where we both find where we are truly meant to be. I am taking my baby steps toward a reality I’m finally starting to accept."];
+        let line = 0; char = 0;
+        function typeWriter() { 
+            if (line < message.length) { 
+                if (char === 0) { let p = document.createElement('p'); p.id = "line-" + line; document.getElementById('typewriter-text').appendChild(p); } 
+                document.getElementById("line-" + line).innerHTML += message[line].charAt(char); 
+                char++; setTimeout(typeWriter, 40); 
+                if (char >= message[line].length) { line++; char = 0; } 
+            } else { document.getElementById('tab-controls').classList.remove('hidden-content'); } 
+        }
+
+        function switchTab(tab) {
+            ['letter', 'kitty', 'contact'].forEach(t => {
+                document.getElementById('btn-' + t).classList.remove('active');
+                document.getElementById('content-' + t).classList.add('hidden-content');
+            });
+            document.getElementById('btn-' + tab).classList.add('active');
+            document.getElementById('content-' + tab).classList.remove('hidden-content');
+        }
+
+        function sendEmail() {
+            const subject = document.getElementById('email-subject').value;
+            const body = document.getElementById('email-body').value;
+            window.location.href = `mailto:Forgottenglimmer@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        }
+    </script>
+</body>
+</html>
